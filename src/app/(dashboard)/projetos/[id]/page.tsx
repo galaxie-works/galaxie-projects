@@ -46,7 +46,15 @@ export default async function ProjetoDetalhePage({
     recebimentosRes,
     posVendaRes,
   ] = await Promise.all([
-      supabase.from('etapas').select('*, equipe(nome)').eq('projeto_id', id).order('ordem'),
+      // Com a contagem de fotos; antes da migration de fotos por etapa, sem ela.
+      supabase
+        .from('etapas')
+        .select('*, equipe(nome), arquivos(count)')
+        .eq('projeto_id', id)
+        .order('ordem')
+        .then((r) =>
+          r.error ? supabase.from('etapas').select('*, equipe(nome)').eq('projeto_id', id).order('ordem') : r
+        ),
       supabase
         .from('compras')
         .select('*, equipe(nome)')

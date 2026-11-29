@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { CalendarIcon, EllipsisIcon, ListChecksIcon, PencilIcon, PlusIcon, Trash2Icon, UserIcon } from 'lucide-react'
+import { CalendarIcon, CameraIcon, EllipsisIcon, ListChecksIcon, PencilIcon, PlusIcon, Trash2Icon, UserIcon } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { formatarData } from '@/lib/formato'
 import { STATUS_ETAPA_LABEL, type Etapa, type MembroEquipe, type StatusEtapa } from '@/types'
@@ -34,6 +34,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { Progress } from '@/components/ui/progress'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item'
 import { ConfirmarExclusao } from '@/components/projetos/confirmar-exclusao'
 import { EtapaDialog } from '@/components/projetos/etapa-dialog'
@@ -55,6 +56,7 @@ function achatarQuadro(quadro: Quadro): Etapa[] {
 }
 
 type Props = {
+  empresaId: string
   projetoId: string
   etapas: Etapa[]
   onEtapasChange: (etapas: Etapa[]) => void
@@ -62,7 +64,7 @@ type Props = {
   hoje: string
 }
 
-export function EtapasQuadro({ projetoId, etapas, onEtapasChange, equipe, hoje }: Props) {
+export function EtapasQuadro({ empresaId, projetoId, etapas, onEtapasChange, equipe, hoje }: Props) {
   const router = useRouter()
   // Durante o arrasto o quadro vive aqui; ao soltar, vira lista e é salvo.
   const [arrasto, setArrasto] = useState<Quadro | null>(null)
@@ -135,6 +137,7 @@ export function EtapasQuadro({ projetoId, etapas, onEtapasChange, equipe, hoje }
   const dialogos = (
     <>
       <EtapaDialog
+        empresaId={empresaId}
         aberto={dialogo !== null}
         onOpenChange={(v) => !v && setDialogo(null)}
         projetoId={projetoId}
@@ -255,6 +258,8 @@ function CartaoEtapa({
 }) {
   const atrasada =
     etapa.status !== 'concluida' && etapa.data_prazo !== null && etapa.data_prazo.slice(0, 10) < hoje
+  const fotos = etapa.arquivos?.[0]?.count ?? 0
+  const progresso = etapa.status === 'concluida' ? 100 : (etapa.progresso ?? null)
 
   return (
     <KanbanItem value={etapa.id}>
@@ -273,8 +278,23 @@ function CartaoEtapa({
                   {formatarData(etapa.data_prazo)}
                 </span>
               )}
+              {fotos > 0 && (
+                <span className="flex items-center gap-1 tabular-nums">
+                  <CameraIcon aria-hidden className="size-3" />
+                  {fotos}
+                </span>
+              )}
               {atrasada && <Badge variant="destructive-light">Atrasada</Badge>}
             </ItemDescription>
+            {etapa.detalhes && (
+              <ItemDescription className="line-clamp-2 text-xs">{etapa.detalhes}</ItemDescription>
+            )}
+            {progresso !== null && etapa.status === 'em_andamento' && (
+              <div className="flex items-center gap-2 pt-1">
+                <Progress value={progresso} className="flex-1" aria-label={`Progresso ${progresso}%`} />
+                <span className="text-xs tabular-nums text-muted-foreground">{progresso}%</span>
+              </div>
+            )}
           </ItemContent>
           <ItemActions>
             <DropdownMenu>
