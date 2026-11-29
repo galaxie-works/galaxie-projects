@@ -158,6 +158,8 @@ function FormEtapa({ empresaId, onOpenChange, projetoId, equipe, etapa, statusIn
       else await supabase.storage.from(BUCKET).remove(removidas.map((f) => f.caminho!).filter(Boolean))
     }
     setEnviando({ feitos: 0, total: novas.length })
+    // Numera a partir das fotos que já estavam salvas.
+    const jaSalvas = fotos.length - novas.length
     for (const [i, f] of novas.entries()) {
       const id = f.id
       const caminho = `${empresaId}/projetos/${projetoId}/etapas/${etapaId}/${id}.webp`
@@ -172,7 +174,7 @@ function FormEtapa({ empresaId, onOpenChange, projetoId, equipe, etapa, statusIn
           empresa_id: empresaId,
           projeto_id: projetoId,
           etapa_id: etapaId,
-          nome: `etapa-${nomeArquivo(nome)}-${i + 1}.webp`,
+          nome: `etapa-${nomeArquivo(nome)}-${jaSalvas + i + 1}.webp`,
           caminho,
           tamanho: f.nova!.size,
           tipo_mime: 'image/webp',
@@ -326,7 +328,7 @@ function FormEtapa({ empresaId, onOpenChange, projetoId, equipe, etapa, statusIn
               min={0}
               max={100}
               step={5}
-              value={status === 'concluida' ? 100 : progresso}
+              value={[status === 'concluida' ? 100 : progresso]}
               disabled={status === 'concluida'}
               onValueChange={(v) => setProgresso(Array.isArray(v) ? v[0] : (v as number))}
               className="py-2"
