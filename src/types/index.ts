@@ -128,6 +128,14 @@ export interface Etapa {
   ordem: number
   created_at: string
   equipe?: { nome: string } | null
+  /** Acompanhamento: o que foi feito, observações. */
+  detalhes?: string | null
+  /** 0 a 100; nulo = sem acompanhamento de percentual. */
+  progresso?: number | null
+  data_inicio?: string | null
+  atualizado_em?: string | null
+  /** Contagem de fotos (embed arquivos(count)). */
+  arquivos?: { count: number }[]
 }
 
 export interface Compra {

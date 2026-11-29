@@ -145,6 +145,7 @@ export function ProjetoAbas({
       </TabsContent>
       <TabsContent value="etapas">
         <EtapasQuadro
+          empresaId={projeto.empresa_id}
           projetoId={projeto.id}
           etapas={etapas}
           onEtapasChange={setEtapas}
