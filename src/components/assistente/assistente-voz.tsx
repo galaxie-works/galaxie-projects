@@ -22,6 +22,7 @@ import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { BUCKET_FOTOS } from '@/lib/equipe'
 import { useDitado } from '@/hooks/use-ditado'
+import { pedirAcessoAcao } from '@/app/(dashboard)/acessos/pedidos'
 import type {
   AcaoAssistente,
   ErroAssistente,
@@ -119,7 +120,16 @@ function quando(ms: number) {
 // a conversa fica por cima da lista de conversas, que fica por cima do app.
 // A seta (e o "voltar" do celular) desce uma camada. O app continua montado
 // por baixo, então o formulário aberto segue disponível para a IA preencher.
-export function AssistenteVoz({ configurado, empresaId }: { configurado: boolean; empresaId: string }) {
+export function AssistenteVoz({
+  configurado,
+  empresaId,
+  podeConfigurar = true,
+}: {
+  configurado: boolean
+  empresaId: string
+  /** Quem não pode mexer em Ajustes pede ao dono para ligar. */
+  podeConfigurar?: boolean
+}) {
   const router = useRouter()
   const pathname = usePathname()
   const registro = useRegistroFormularios()
@@ -140,6 +150,7 @@ export function AssistenteVoz({ configurado, empresaId }: { configurado: boolean
     setRecusado(false)
   }
   const semConfig = !configurado || recusado
+  const [pedido, setPedido] = useState<'nada' | 'enviando' | 'enviado'>('nada')
   const [exclusoes, setExclusoes] = useState<Excluir[]>([])
   const [apagando, setApagando] = useState<Conversa | null>(null)
   const gatilho = useRef<HTMLButtonElement>(null)
@@ -375,7 +386,19 @@ export function AssistenteVoz({ configurado, empresaId }: { configurado: boolean
     </Button>
   )
 
-  const telaDesligado = (
+  async function pedirAcesso() {
+    setPedido('enviando')
+    const r = await pedirAcessoAcao('assistente')
+    if (r.ok) {
+      setPedido('enviado')
+      toast.success(r.mensagem)
+    } else {
+      setPedido('nada')
+      toast.error(r.erro)
+    }
+  }
+
+  const telaDesligado = podeConfigurar ? (
     <Empty className="flex-1">
       <EmptyHeader>
         <EmptyMedia variant="icon">
@@ -392,6 +415,26 @@ export function AssistenteVoz({ configurado, empresaId }: { configurado: boolean
         </Button>
       </EmptyContent>
     </Empty>
+  ) : (
+    <Empty className="flex-1">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <SparklesIcon />
+        </EmptyMedia>
+        <EmptyTitle>Assistente desligado</EmptyTitle>
+        <EmptyDescription>
+          {pedido === 'enviado'
+            ? 'Pedido enviado. Assim que o dono ligar, o assistente aparece aqui.'
+            : 'Quem cuida da empresa no app precisa ligar o assistente.'}
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button type="button" disabled={pedido !== 'nada'} onClick={() => void pedirAcesso()}>
+          {pedido === 'enviando' && <Spinner data-icon="inline-start" />}
+          {pedido === 'enviado' ? 'Pedido enviado' : 'Solicitar acesso'}
+        </Button>
+      </EmptyContent>
+    </Empty>
   )
 
   const lista = (
@@ -404,7 +447,10 @@ export function AssistenteVoz({ configurado, empresaId }: { configurado: boolean
         camada === 2 && '-translate-x-1/4',
       )}
     >
-      {cabecalho('Assistente', botaoNovaConversa)}
+      {cabecalho('Assistente', semConfig ? undefined : botaoNovaConversa)}
+      {semConfig ? (
+        telaDesligado
+      ) : (
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-5">
           <Button type="button" size="lg" onClick={() => abrirConversa(null)}>
@@ -418,7 +464,7 @@ export function AssistenteVoz({ configurado, empresaId }: { configurado: boolean
                   <MessageSquareIcon />
                 </EmptyMedia>
                 <EmptyTitle>Nenhuma conversa ainda</EmptyTitle>
-                <EmptyDescription>Nenhuma conversa ainda.</EmptyDescription>
+                <EmptyDescription>Peça por voz ou texto: uma obra, uma tarefa, um orçamento.</EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
@@ -465,6 +511,7 @@ export function AssistenteVoz({ configurado, empresaId }: { configurado: boolean
           )}
         </div>
       </div>
+      )}
     </section>
   )
 

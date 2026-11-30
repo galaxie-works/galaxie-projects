@@ -178,13 +178,20 @@ export async function removerAcessoAcao(id: string): Promise<ResultadoAcesso> {
   const s = await donoLogado()
   if (!s) return { ok: false, erro: 'Só o dono da empresa tira acessos.' }
   const supabase = await createClient()
-  const { error, count } = await supabase
+  const { data: removidos, error } = await supabase
     .from('empresa_membros')
-    .delete({ count: 'exact' })
+    .delete()
     .eq('id', id)
     .eq('empresa_id', s.empresaId)
+    .select('user_id')
   if (error) return { ok: false, erro: `Não foi possível remover: ${error.message}` }
-  if (!count) return { ok: false, erro: 'Pessoa não encontrada.' }
+  if (!removidos?.length) return { ok: false, erro: 'Pessoa não encontrada.' }
+  // Pedidos abertos de quem saiu não têm mais a quem atender.
+  const userId = removidos[0].user_id as string | null
+  if (userId) {
+    await supabase.from('pedidos_acesso').delete().eq('empresa_id', s.empresaId).eq('user_id', userId)
+  }
   revalidatePath('/acessos')
+  revalidatePath('/inicio')
   return { ok: true, mensagem: 'Acesso removido.' }
 }
