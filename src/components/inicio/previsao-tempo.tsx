@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { createClient } from '@/lib/supabase/server'
 import { buscarCidades, buscarPrevisao, type CidadeClima } from '@/lib/clima'
+import { carregarSessao } from '@/lib/acesso'
 import { hojeISO } from '@/lib/crm'
 import { cn } from '@/lib/utils'
 import { PrevisaoTempoPainel, type ObraNaChuva } from '@/components/inicio/previsao-tempo-painel'
@@ -22,6 +23,8 @@ export function PrevisaoTempo({ empresaId, className }: { empresaId: string; cla
 async function Conteudo({ empresaId, className }: { empresaId: string; className?: string }) {
   const supabase = await createClient()
   const hoje = hojeISO()
+  const sessao = await carregarSessao()
+  const podeTrocar = sessao.situacao === 'ok' && sessao.acesso.pode('empresa', 'editar')
 
   const [{ data: empresa }, { data: fiscal }, { data: projetos }] = await Promise.all([
     supabase
@@ -67,6 +70,6 @@ async function Conteudo({ empresaId, className }: { empresaId: string; className
   const rotuloCidade = cidade ? (cidade.uf ? `${cidade.nome}, ${cidade.uf}` : cidade.nome) : null
 
   return (
-    <PrevisaoTempoPainel cidade={rotuloCidade} previsao={previsao} hoje={hoje} obras={obras} className={className} />
+    <PrevisaoTempoPainel cidade={rotuloCidade} previsao={previsao} hoje={hoje} obras={obras} podeTrocar={podeTrocar} className={className} />
   )
 }

@@ -1,21 +1,26 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { sessaoEmpresa } from '@/lib/ia/config-servidor'
+import { carregarSessao } from '@/lib/acesso'
+import { createClient } from '@/lib/supabase/server'
 import { buscarCidades, type CidadeClima } from '@/lib/clima'
 
 export async function procurarCidades(termo: string): Promise<CidadeClima[]> {
   if (typeof termo !== 'string') return []
-  const sessao = await sessaoEmpresa()
-  if (!sessao) return []
+  const sessao = await carregarSessao()
+  if (sessao.situacao !== 'ok') return []
   return buscarCidades(termo.slice(0, 80))
 }
 
+/** A cidade da previsão é um dado da empresa: só quem edita Empresa troca. */
 export async function salvarCidadeClima(
   cidade: CidadeClima
 ): Promise<{ ok: true } | { ok: false; erro: string }> {
-  const sessao = await sessaoEmpresa()
-  if (!sessao) return { ok: false, erro: 'Sessão expirada. Entre de novo.' }
+  const sessao = await carregarSessao()
+  if (sessao.situacao !== 'ok') return { ok: false, erro: 'Sessão expirada. Entre de novo.' }
+  if (!sessao.acesso.pode('empresa', 'editar')) {
+    return { ok: false, erro: 'Só quem edita os dados da empresa pode trocar a cidade.' }
+  }
   const { nome, uf, latitude, longitude } = cidade ?? {}
   if (
     typeof nome !== 'string' ||
@@ -29,7 +34,8 @@ export async function salvarCidadeClima(
     return { ok: false, erro: 'Cidade inválida.' }
   }
 
-  const { error } = await sessao.supabase
+  const supabase = await createClient()
+  const { data, error } = await supabase
     .from('empresas')
     .update({
       clima_cidade: nome.trim(),
@@ -38,7 +44,10 @@ export async function salvarCidadeClima(
       clima_longitude: longitude,
     })
     .eq('id', sessao.empresaId)
+    .select('id')
   if (error) return { ok: false, erro: error.message }
+  // A política do banco pode recusar em silêncio (0 linhas): não fingir que salvou.
+  if (!data || data.length === 0) return { ok: false, erro: 'Sem permissão para trocar a cidade.' }
 
   revalidatePath('/inicio')
   return { ok: true }
