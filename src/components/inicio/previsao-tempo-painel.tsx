@@ -43,6 +43,8 @@ interface Props {
   previsao: Previsao | null
   hoje: string
   obras: ObraNaChuva[]
+  /** Só quem edita Empresa troca a cidade (é um dado da empresa). */
+  podeTrocar: boolean
   className?: string
 }
 
@@ -91,7 +93,7 @@ function DiaColuna({ dia, hoje }: { dia: DiaPrevisao; hoje: string }) {
 }
 
 /** Previsão de 7 dias com aviso de chuva nas obras. Sem estado: só desenha. */
-export function PrevisaoTempoPainel({ cidade, previsao, hoje, obras, className }: Props) {
+export function PrevisaoTempoPainel({ cidade, previsao, hoje, obras, podeTrocar, className }: Props) {
   if (!cidade) {
     return (
       <Frame spacing="default" className={cn('min-w-0', className)}>
@@ -100,10 +102,12 @@ export function PrevisaoTempoPainel({ cidade, previsao, hoje, obras, className }
             <CloudSunIcon className="size-4 shrink-0 text-muted-foreground" />
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="text-sm font-medium">Previsão do tempo</span>
-              <span className="text-xs text-muted-foreground">Alertas de chuva para as obras</span>
+              <span className="text-xs text-muted-foreground">
+                {podeTrocar ? 'Alertas de chuva para as obras' : 'Falta o dono escolher a cidade'}
+              </span>
             </div>
           </div>
-          <EscolherCidade rotulo="Escolher cidade" variante="outline" />
+          {podeTrocar && <EscolherCidade rotulo="Escolher cidade" variante="outline" />}
         </FramePanel>
       </Frame>
     )
@@ -126,7 +130,7 @@ export function PrevisaoTempoPainel({ cidade, previsao, hoje, obras, className }
               {cidade}
             </span>
           </div>
-          <EscolherCidade rotulo="Trocar" />
+          {podeTrocar && <EscolherCidade rotulo="Trocar" />}
         </div>
 
         {previsao ? (
