@@ -5,7 +5,6 @@ import { ProjetoAbas } from '@/components/projetos/projeto-abas'
 import { ProjetoCabecalho } from '@/components/projetos/projeto-cabecalho'
 import { carregarOrcamento, carregarPrecos } from '@/components/orcamento/dados'
 import { hojeISO } from '@/lib/crm'
-import { podeVerFinanceiro } from '@/lib/financeiro'
 import { SELECT_POS_VENDA } from '@/lib/pos-venda'
 import { emiteNotaFiscal, type TipoPessoa } from '@/lib/assinatura'
 import type { Cliente, Compra, Etapa, MembroEquipe, PosVenda, Projeto, Recebimento } from '@/types'
@@ -25,7 +24,7 @@ export default async function ProjetoDetalhePage({
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  await exigirAcesso('obras')
+  const { acesso } = await exigirAcesso('obras')
 
   const { data: projeto } = await supabase
     .from('projetos')
@@ -73,7 +72,8 @@ export default async function ProjetoDetalhePage({
         .order('ordem'),
       supabase.from('pos_venda').select(SELECT_POS_VENDA).eq('projeto_id', id).order('vence_em'),
     ])
-  const verFinanceiro = podeVerFinanceiro()
+  const verFinanceiro = acesso.pode('financeiro')
+  const editarObra = acesso.pode('obras', 'editar')
   // Antes de rodar o SQL do financeiro a tabela não existe: a aba avisa.
   const financeiroDisponivel = !recebimentosRes.error
   const temItens = areas.some((a) => a.itens.length > 0)
@@ -91,6 +91,8 @@ export default async function ProjetoDetalhePage({
         clientes={(clientes as Cliente[]) ?? []}
         atrasado={projetoAtrasado(p)}
         totalCalculado={temItens}
+        podeEditar={editarObra}
+        verCliente={acesso.pode('clientes')}
       />
       <ProjetoAbas
         key={`abas-${p.id}`}
@@ -112,6 +114,7 @@ export default async function ProjetoDetalhePage({
         emiteNota={emiteNotaFiscal(empresa?.tipo_pessoa as TipoPessoa | undefined)}
         hojeBrasil={hojeISO()}
         abaInicial={aba}
+        acesso={{ editarObra, verDiario: acesso.pode('diario'), verClientes: acesso.pode('clientes') }}
       />
     </div>
   )

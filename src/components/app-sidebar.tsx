@@ -219,6 +219,8 @@ const MAX_ATALHOS = 5
 /** O que quem está logado pode abrir (vem das permissões; o dono vê tudo). */
 export type MenuPermitido = {
   modulos: string[]
+  /** Módulos em que a pessoa pode criar e editar. */
+  editar?: string[]
   empresa: boolean
   assinatura: boolean
   acessos: boolean
@@ -340,13 +342,15 @@ export function AppSidebar({
 
         <SidebarGroup>
           <SidebarGroupLabel>Obras em andamento</SidebarGroupLabel>
-          <SidebarGroupAction
-            render={<Link href="/projetos/novo" />}
-            aria-label="Nova obra"
-            title="Nova obra"
-          >
-            <PlusIcon />
-          </SidebarGroupAction>
+          {(!permitido || permitido.editar?.includes('obras')) && (
+            <SidebarGroupAction
+              render={<Link href="/projetos/novo" />}
+              aria-label="Nova obra"
+              title="Nova obra"
+            >
+              <PlusIcon />
+            </SidebarGroupAction>
+          )}
           <SidebarGroupContent>
             {atalhos.length === 0 ? (
               <p className="px-2 py-2 text-xs text-muted-foreground">

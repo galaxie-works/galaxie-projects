@@ -92,11 +92,13 @@ type Props = {
   projetoId?: string
   /** Nome das obras, para marcar de qual obra veio cada arquivo na tela do cliente. */
   obras?: { id: string; nome: string }[]
+  /** Só baixar: sem enviar, excluir ou mexer no portal. */
+  somenteLeitura?: boolean
 }
 
 // Arquivos por cliente e por obra (fotos, plantas, contratos, comprovantes),
 // guardados no Supabase Storage em bucket privado. Download por URL assinada.
-export function ArquivosLista({ empresaId, clienteId, projetoId, obras = [] }: Props) {
+export function ArquivosLista({ empresaId, clienteId, projetoId, obras = [], somenteLeitura = false }: Props) {
   const [arquivos, setArquivos] = useState<Arquivo[] | null>(null)
   const [indisponivel, setIndisponivel] = useState(false)
   const [miniaturas, setMiniaturas] = useState<Record<string, string>>({})
@@ -252,6 +254,7 @@ export function ArquivosLista({ empresaId, clienteId, projetoId, obras = [] }: P
 
   return (
     <div className="flex flex-col gap-4">
+      {!somenteLeitura && (
       <div
         role="button"
         tabIndex={0}
@@ -287,6 +290,7 @@ export function ArquivosLista({ empresaId, clienteId, projetoId, obras = [] }: P
           </div>
         )}
       </div>
+      )}
 
       {arquivos === null ? (
         <div className="flex flex-col gap-2">
@@ -331,7 +335,7 @@ export function ArquivosLista({ empresaId, clienteId, projetoId, obras = [] }: P
                   </ItemDescription>
                 </ItemContent>
                 <ItemActions>
-                  {a.no_portal !== undefined && (
+                  {!somenteLeitura && a.no_portal !== undefined && (
                     <Tooltip>
                       <TooltipTrigger
                         render={
@@ -352,9 +356,11 @@ export function ArquivosLista({ empresaId, clienteId, projetoId, obras = [] }: P
                   <Button variant="ghost" size="icon-sm" onClick={() => baixar(a)} aria-label={`Baixar ${a.nome}`}>
                     <DownloadIcon />
                   </Button>
-                  <Button variant="ghost" size="icon-sm" onClick={() => setExcluir(a)} aria-label={`Excluir ${a.nome}`}>
-                    <Trash2Icon />
-                  </Button>
+                  {!somenteLeitura && (
+                    <Button variant="ghost" size="icon-sm" onClick={() => setExcluir(a)} aria-label={`Excluir ${a.nome}`}>
+                      <Trash2Icon />
+                    </Button>
+                  )}
                 </ItemActions>
               </Item>
             )

@@ -37,9 +37,20 @@ type Props = {
   atrasado: boolean
   /** O total vem das áreas e medidas (aba Orçamento). */
   totalCalculado?: boolean
+  /** Sem editar obras: sem status, Editar e Excluir. */
+  podeEditar?: boolean
+  /** Sem Clientes: o nome do cliente não vira link (e some se não vier). */
+  verCliente?: boolean
 }
 
-export function ProjetoCabecalho({ projeto, clientes, atrasado, totalCalculado = false }: Props) {
+export function ProjetoCabecalho({
+  projeto,
+  clientes,
+  atrasado,
+  totalCalculado = false,
+  podeEditar = true,
+  verCliente = true,
+}: Props) {
   const router = useRouter()
   const [status, setStatus] = useState<StatusProjeto>(projeto.status)
   const [editando, setEditando] = useState(false)
@@ -76,12 +87,18 @@ export function ProjetoCabecalho({ projeto, clientes, atrasado, totalCalculado =
   return (
     <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1">
-        <Link
-          href={`/clientes/${projeto.cliente_id}`}
-          className="w-fit truncate text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          {projeto.clientes?.nome ?? 'Cliente'}
-        </Link>
+        {verCliente ? (
+          <Link
+            href={`/clientes/${projeto.cliente_id}`}
+            className="w-fit truncate text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            {projeto.clientes?.nome ?? 'Cliente'}
+          </Link>
+        ) : (
+          projeto.clientes?.nome && (
+            <span className="w-fit truncate text-sm text-muted-foreground">{projeto.clientes.nome}</span>
+          )
+        )}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h1 className="truncate text-xl font-semibold tracking-tight">{projeto.nome}</h1>
           <Badge variant={atrasado && status !== 'completo' ? 'destructive-light' : VARIANTE_STATUS_PROJETO[status]}>
@@ -103,41 +120,43 @@ export function ProjetoCabecalho({ projeto, clientes, atrasado, totalCalculado =
         </p>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
-        <Select
-          items={ITENS_STATUS}
-          value={status}
-          onValueChange={(v) => v && v !== status && atualizarStatus(v as StatusProjeto)}
-        >
-          <SelectTrigger size="sm" aria-label="Status do projeto" className="min-w-36">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {ITENS_STATUS.map((s) => (
-              <SelectItem key={s.value} value={s.value}>
-                {s.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button type="button" variant="outline" size="sm" onClick={() => setEditando(true)}>
-          <PencilIcon data-icon="inline-start" />
-          Editar
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<Button type="button" variant="ghost" size="icon-sm" aria-label="Mais ações" />}
+      {podeEditar && (
+        <div className="flex shrink-0 items-center gap-2">
+          <Select
+            items={ITENS_STATUS}
+            value={status}
+            onValueChange={(v) => v && v !== status && atualizarStatus(v as StatusProjeto)}
           >
-            <EllipsisIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem variant="destructive" onClick={() => setExcluindo(true)}>
-              <Trash2Icon />
-              Excluir projeto
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+            <SelectTrigger size="sm" aria-label="Status do projeto" className="min-w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ITENS_STATUS.map((s) => (
+                <SelectItem key={s.value} value={s.value}>
+                  {s.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button type="button" variant="outline" size="sm" onClick={() => setEditando(true)}>
+            <PencilIcon data-icon="inline-start" />
+            Editar
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button type="button" variant="ghost" size="icon-sm" aria-label="Mais ações" />}
+            >
+              <EllipsisIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem variant="destructive" onClick={() => setExcluindo(true)}>
+                <Trash2Icon />
+                Excluir projeto
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
 
       <Dialog open={editando} onOpenChange={setEditando}>
         <DialogContent className="sm:max-w-xl">
