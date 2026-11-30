@@ -114,6 +114,12 @@ export interface Projeto {
   data_prazo: string | null
   orcamento_total: number | null
   created_at: string
+  /** Localidade da obra (migration 20261130022000). */
+  endereco?: string | null
+  cidade?: string | null
+  uf?: string | null
+  latitude?: number | null
+  longitude?: number | null
   // Preenchido via join, não existe na tabela
   clientes?: { nome: string } | null
 }

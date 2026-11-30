@@ -24,6 +24,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spinner } from '@/components/ui/spinner'
 import { CampoData } from '@/components/projetos/campo-data'
 import { CampoMoeda } from '@/components/projetos/campo-moeda'
+import { CampoCidade } from '@/components/projetos/campo-cidade'
+import type { CidadeClima } from '@/lib/clima'
 import { Frame, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame'
 import { OrcamentoEditor } from '@/components/orcamento/orcamento-editor'
 import { OrcamentoResumo } from '@/components/orcamento/orcamento-resumo'
@@ -89,6 +91,12 @@ export function ProjetoForm({
   const [orcamento, setOrcamento] = useState<number | null>(
     projeto?.orcamento_total != null ? Number(projeto.orcamento_total) : null
   )
+  const [cidade, setCidade] = useState<CidadeClima | null>(
+    projeto?.cidade && projeto.latitude != null && projeto.longitude != null
+      ? { nome: projeto.cidade, uf: projeto.uf ?? null, latitude: projeto.latitude, longitude: projeto.longitude }
+      : null
+  )
+  const [endereco, setEndereco] = useState(projeto?.endereco ?? '')
   const [areas, setAreas] = useState<AreaOrcamento[]>([])
   const temItens = limparOrcamento(areas).some((a) => a.itens.length > 0)
   const totalAreas = totalOrcamento(areas)
@@ -124,6 +132,7 @@ export function ProjetoForm({
       },
       { nome: 'data_inicio', descricao: 'Início, AAAA-MM-DD', esquema: { type: 'string' } },
       { nome: 'data_prazo', descricao: 'Prazo final, AAAA-MM-DD', esquema: { type: 'string' } },
+      { nome: 'endereco', descricao: 'Endereço da obra (rua, número, bairro)', esquema: { type: 'string' } },
       ...(totalCalculado
         ? []
         : [
@@ -177,6 +186,7 @@ export function ProjetoForm({
       status,
       data_inicio: dataInicio,
       data_prazo: dataPrazo,
+      endereco,
       ...(totalCalculado ? {} : { orcamento_total: orcamento }),
       ...(configOrcamento
         ? {
@@ -200,6 +210,7 @@ export function ProjetoForm({
       if (typeof v.status === 'string' && v.status in STATUS_PROJETO_LABEL) setStatus(v.status as StatusProjeto)
       if (data(v.data_inicio)) setDataInicio(data(v.data_inicio)!)
       if (data(v.data_prazo)) setDataPrazo(data(v.data_prazo)!)
+      if (texto(v.endereco) !== undefined) setEndereco(texto(v.endereco)!)
       if (typeof v.orcamento_total === 'number' && !totalCalculado) setOrcamento(v.orcamento_total)
       if (configOrcamento && Array.isArray(v.areas)) {
         const permitidos = new Set(servicosOrcamento)
@@ -249,6 +260,11 @@ export function ProjetoForm({
       status,
       data_inicio: dataInicio || null,
       data_prazo: dataPrazo || null,
+      endereco: endereco.trim() || null,
+      cidade: cidade?.nome ?? null,
+      uf: cidade?.uf ?? null,
+      latitude: cidade?.latitude ?? null,
+      longitude: cidade?.longitude ?? null,
       // Quando o total vem das áreas, quem atualiza é a aba Orçamento.
       ...(totalCalculado ? {} : { orcamento_total: temItens ? totalAreas : (orcamento ?? 0) }),
     }
@@ -422,6 +438,25 @@ export function ProjetoForm({
               invalido={Boolean(erros.prazo)}
             />
             {erros.prazo && <FieldError>{erros.prazo}</FieldError>}
+          </Field>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="projeto-cidade">Cidade da obra</FieldLabel>
+            <CampoCidade id="projeto-cidade" valor={cidade} onChange={setCidade} />
+            <FieldDescription>A previsão do tempo avisa de chuva nessa cidade.</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="projeto-endereco">Endereço</FieldLabel>
+            <InputGroup>
+              <InputGroupInput
+                id="projeto-endereco"
+                value={endereco}
+                onChange={(e) => setEndereco(e.target.value)}
+                placeholder="Rua, número, bairro"
+              />
+            </InputGroup>
           </Field>
         </div>
       </FieldGroup>

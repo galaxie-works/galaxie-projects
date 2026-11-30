@@ -1,3 +1,6 @@
+'use client'
+
+import { useState } from 'react'
 import Link from 'next/link'
 import {
   CloudDrizzleIcon,
@@ -14,6 +17,7 @@ import {
 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/reui/alert'
 import { Frame, FramePanel } from '@/components/reui/frame'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { EscolherCidade } from '@/components/inicio/escolher-cidade'
 import { rotuloDiaCurto, type DiaPrevisao, type Previsao, type TipoTempo } from '@/lib/clima'
 import { cn } from '@/lib/utils'
@@ -32,19 +36,30 @@ const ICONE: Record<TipoTempo, LucideIcon> = {
 export interface ObraNaChuva {
   id: string
   nome: string
+  /** Cidade usada na previsão da obra. */
+  cidade: string
   /** 'execucao' = já em andamento; 'inicio' = início marcado num dia de chuva. */
   motivo: 'execucao' | 'inicio'
-  /** Dia de início (só para motivo 'inicio'). */
-  dia?: string
+  /** Dias de chuva que pegam a obra ('YYYY-MM-DD'). */
+  dias: string[]
+}
+
+export interface LocalidadePrevisao {
+  chave: string
+  rotulo: string
+  previsao: Previsao | null
+  totalObras: number
+  /** Cidade da empresa (vale para as obras sem cidade). */
+  daEmpresa: boolean
 }
 
 interface Props {
-  cidade: string | null
-  previsao: Previsao | null
+  localidades: LocalidadePrevisao[]
   hoje: string
   obras: ObraNaChuva[]
-  /** Só quem edita Empresa troca a cidade (é um dado da empresa). */
+  /** Só quem edita Empresa troca a cidade da empresa. */
   podeTrocar: boolean
+  temCidadeEmpresa: boolean
   className?: string
 }
 
@@ -92,9 +107,16 @@ function DiaColuna({ dia, hoje }: { dia: DiaPrevisao; hoje: string }) {
   )
 }
 
-/** Previsão de 7 dias com aviso de chuva nas obras. Sem estado: só desenha. */
-export function PrevisaoTempoPainel({ cidade, previsao, hoje, obras, podeTrocar, className }: Props) {
-  if (!cidade) {
+function obrasNoTexto(n: number) {
+  return n === 1 ? '1 obra' : `${n} obras`
+}
+
+/** Previsão de 7 dias por cidade das obras, com aviso de chuva em cada obra. */
+export function PrevisaoTempoPainel({ localidades, hoje, obras, podeTrocar, temCidadeEmpresa, className }: Props) {
+  const [chave, setChave] = useState(localidades[0]?.chave ?? '')
+  const atual = localidades.find((l) => l.chave === chave) ?? localidades[0]
+
+  if (!atual) {
     return (
       <Frame spacing="default" className={cn('min-w-0', className)}>
         <FramePanel className="flex items-center justify-between gap-3">
@@ -103,7 +125,7 @@ export function PrevisaoTempoPainel({ cidade, previsao, hoje, obras, podeTrocar,
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="text-sm font-medium">Previsão do tempo</span>
               <span className="text-xs text-muted-foreground">
-                {podeTrocar ? 'Alertas de chuva para as obras' : 'Falta o dono escolher a cidade'}
+                {podeTrocar ? 'Escolha a cidade ou informe a cidade de cada obra' : 'Informe a cidade de cada obra'}
               </span>
             </div>
           </div>
@@ -113,28 +135,48 @@ export function PrevisaoTempoPainel({ cidade, previsao, hoje, obras, podeTrocar,
     )
   }
 
+  const { previsao } = atual
   const diasChuva = previsao?.dias.filter((d) => d.risco === 'chuva') ?? []
-  const emExecucao = obras.filter((o) => o.motivo === 'execucao')
-  const inicios = obras.filter((o) => o.motivo === 'inicio')
+  const itensLocalidade = localidades.map((l) => ({
+    value: l.chave,
+    label: l.totalObras > 0 ? `${l.rotulo} · ${obrasNoTexto(l.totalObras)}` : l.rotulo,
+  }))
 
   return (
     <Frame spacing="default" className={cn('min-w-0', className)}>
       <FramePanel className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-baseline gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             {previsao?.atual && (
               <span className="text-lg font-semibold tracking-tight tabular-nums">{previsao.atual.temperatura}°</span>
             )}
-            <span className="truncate text-xs text-muted-foreground">
-              {previsao?.atual ? `${previsao.atual.descricao} em ` : ''}
-              {cidade}
-            </span>
+            {localidades.length > 1 ? (
+              <Select items={itensLocalidade} value={atual.chave} onValueChange={(v) => v && setChave(v as string)}>
+                <SelectTrigger size="sm" aria-label="Cidade da previsão" className="min-w-0 max-w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {itensLocalidade.map((l) => (
+                    <SelectItem key={l.value} value={l.value}>
+                      {l.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <span className="truncate text-xs text-muted-foreground">
+                {previsao?.atual ? `${previsao.atual.descricao} em ` : ''}
+                {atual.rotulo}
+              </span>
+            )}
           </div>
-          {podeTrocar && <EscolherCidade rotulo="Trocar" />}
+          {podeTrocar && (atual.daEmpresa || !temCidadeEmpresa) && (
+            <EscolherCidade rotulo={temCidadeEmpresa ? 'Trocar' : 'Cidade da empresa'} />
+          )}
         </div>
 
         {previsao ? (
-          <ol className="grid grid-cols-7 gap-0.5" aria-label="Previsão dos próximos 7 dias">
+          <ol className="grid grid-cols-7 gap-0.5" aria-label={`Previsão dos próximos 7 dias em ${atual.rotulo}`}>
             {previsao.dias.map((d) => (
               <DiaColuna key={d.data} dia={d} hoje={hoje} />
             ))}
@@ -146,36 +188,42 @@ export function PrevisaoTempoPainel({ cidade, previsao, hoje, obras, podeTrocar,
           </div>
         )}
 
-        {diasChuva.length > 0 && (
+        {obras.length > 0 ? (
           <Alert variant="info">
             <CloudRainIcon />
-            <AlertTitle>{tituloChuva(diasChuva, previsao?.dias.length ?? 7, hoje)}</AlertTitle>
+            <AlertTitle>
+              {obras.length === 1 ? 'Chuva prevista em 1 obra' : `Chuva prevista em ${obras.length} obras`}
+            </AlertTitle>
             <AlertDescription className="text-xs">
-              {obras.length === 0 ? (
-                'Vale reprogramar serviços externos, como piso, fachada e concretagem.'
-              ) : (
-                <span>
-                  {emExecucao.length > 0 &&
-                    `${emExecucao.length} ${emExecucao.length === 1 ? 'obra em execução pode' : 'obras em execução podem'} parar no serviço externo. `}
-                  {inicios.length > 0 && (
-                    <>
-                      Início marcado na chuva:{' '}
-                      {inicios.map((o, i) => (
-                        <span key={o.id}>
-                          {i > 0 && ', '}
-                          <Link href={`/projetos/${o.id}`} className="font-medium underline-offset-2 hover:underline">
-                            {o.nome}
-                          </Link>{' '}
-                          ({rotuloDiaCurto(o.dia ?? '', hoje).toLowerCase()})
-                        </span>
-                      ))}
-                      .
-                    </>
-                  )}
-                </span>
-              )}
+              <ul className="flex flex-col gap-0.5">
+                {obras.slice(0, 5).map((o) => (
+                  <li key={o.id} className="min-w-0">
+                    <Link href={`/projetos/${o.id}`} className="font-medium underline-offset-2 hover:underline">
+                      {o.nome}
+                    </Link>{' '}
+                    <span className="text-muted-foreground">
+                      {localidades.length > 1 && `${o.cidade} · `}
+                      {o.motivo === 'inicio' ? 'início ' : ''}
+                      {o.dias.length > 3
+                        ? `${o.dias.length} dias de chuva`
+                        : listaDias(o.dias.map((data) => ({ data }) as DiaPrevisao), hoje)}
+                    </span>
+                  </li>
+                ))}
+                {obras.length > 5 && <li className="text-muted-foreground">e mais {obras.length - 5}</li>}
+              </ul>
             </AlertDescription>
           </Alert>
+        ) : (
+          diasChuva.length > 0 && (
+            <Alert variant="info">
+              <CloudRainIcon />
+              <AlertTitle>{tituloChuva(diasChuva, previsao?.dias.length ?? 7, hoje)}</AlertTitle>
+              <AlertDescription className="text-xs">
+                Vale reprogramar serviços externos, como piso, fachada e concretagem.
+              </AlertDescription>
+            </Alert>
+          )
         )}
       </FramePanel>
     </Frame>

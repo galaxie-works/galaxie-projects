@@ -5,12 +5,19 @@ import { buscarCidades, buscarPrevisao, type CidadeClima } from '@/lib/clima'
 import { carregarSessao } from '@/lib/acesso'
 import { hojeISO } from '@/lib/crm'
 import { cn } from '@/lib/utils'
-import { PrevisaoTempoPainel, type ObraNaChuva } from '@/components/inicio/previsao-tempo-painel'
+import {
+  PrevisaoTempoPainel,
+  type LocalidadePrevisao,
+  type ObraNaChuva,
+} from '@/components/inicio/previsao-tempo-painel'
+
+/** Até quantas cidades diferentes o Início consulta de uma vez. */
+const MAX_LOCALIDADES = 6
 
 /**
- * Previsão do tempo do Início. Usa a cidade escolhida no próprio widget; sem
- * ela, tenta a cidade dos dados fiscais da empresa. Cruza os dias de chuva
- * com as obras em execução e os inícios marcados para os próximos 7 dias.
+ * Previsão do tempo do Início. Segue a cidade de cada obra em execução ou em
+ * planejamento; obras sem cidade usam a cidade da empresa (escolhida no
+ * próprio widget, ou a dos dados fiscais). Avisa as obras que pegam chuva.
  */
 export function PrevisaoTempo({ empresaId, className }: { empresaId: string; className?: string }) {
   return (
@@ -20,13 +27,28 @@ export function PrevisaoTempo({ empresaId, className }: { empresaId: string; cla
   )
 }
 
+type ProjetoClima = {
+  id: string
+  nome: string
+  status: string
+  data_inicio: string | null
+  cidade: string | null
+  uf: string | null
+  latitude: number | null
+  longitude: number | null
+}
+
+const rotuloDe = (c: CidadeClima) => (c.uf ? `${c.nome}, ${c.uf}` : c.nome)
+// Duas casas (~1 km) juntam obras da mesma cidade numa consulta só.
+const chaveDe = (c: CidadeClima) => `${c.latitude.toFixed(2)},${c.longitude.toFixed(2)}`
+
 async function Conteudo({ empresaId, className }: { empresaId: string; className?: string }) {
   const supabase = await createClient()
   const hoje = hojeISO()
   const sessao = await carregarSessao()
   const podeTrocar = sessao.situacao === 'ok' && sessao.acesso.pode('empresa', 'editar')
 
-  const [{ data: empresa }, { data: fiscal }, { data: projetos }] = await Promise.all([
+  const [{ data: empresa }, { data: fiscal }, projetosR] = await Promise.all([
     supabase
       .from('empresas')
       .select('clima_cidade, clima_uf, clima_latitude, clima_longitude')
@@ -35,14 +57,26 @@ async function Conteudo({ empresaId, className }: { empresaId: string; className
     supabase.from('empresa_fiscal').select('cidade, uf').eq('empresa_id', empresaId).maybeSingle(),
     supabase
       .from('projetos')
-      .select('id, nome, status, data_inicio')
+      .select('id, nome, status, data_inicio, cidade, uf, latitude, longitude')
       .eq('empresa_id', empresaId)
       .in('status', ['em_execucao', 'planejamento']),
   ])
+  // Antes da migration da localidade, a consulta sem as colunas novas.
+  const projetos = (
+    projetosR.error
+      ? (
+          await supabase
+            .from('projetos')
+            .select('id, nome, status, data_inicio')
+            .eq('empresa_id', empresaId)
+            .in('status', ['em_execucao', 'planejamento'])
+        ).data
+      : projetosR.data
+  ) as ProjetoClima[] | null
 
-  let cidade: CidadeClima | null = null
+  let base: CidadeClima | null = null
   if (empresa?.clima_cidade && empresa.clima_latitude != null && empresa.clima_longitude != null) {
-    cidade = {
+    base = {
       nome: empresa.clima_cidade,
       uf: empresa.clima_uf,
       latitude: empresa.clima_latitude,
@@ -50,26 +84,71 @@ async function Conteudo({ empresaId, className }: { empresaId: string; className
     }
   } else if (fiscal?.cidade) {
     const achadas = await buscarCidades(fiscal.uf ? `${fiscal.cidade}, ${fiscal.uf}` : fiscal.cidade)
-    cidade = achadas[0] ?? null
+    base = achadas[0] ?? null
   }
 
-  const previsao = cidade ? await buscarPrevisao(cidade.latitude, cidade.longitude) : null
-  const diasChuva = new Set(previsao?.dias.filter((d) => d.risco === 'chuva').map((d) => d.data) ?? [])
+  // Agrupa as obras por cidade; sem cidade, a obra fica na cidade da empresa.
+  const grupos = new Map<string, { cidade: CidadeClima; obras: ProjetoClima[]; daEmpresa: boolean }>()
+  const chaveBase = base ? chaveDe(base) : null
+  if (base && chaveBase) grupos.set(chaveBase, { cidade: base, obras: [], daEmpresa: true })
+  for (const p of projetos ?? []) {
+    const propria =
+      p.cidade && p.latitude != null && p.longitude != null
+        ? { nome: p.cidade, uf: p.uf, latitude: p.latitude, longitude: p.longitude }
+        : null
+    const cidade = propria ?? base
+    if (!cidade) continue
+    const chave = chaveDe(cidade)
+    const grupo = grupos.get(chave) ?? { cidade, obras: [], daEmpresa: false }
+    grupo.obras.push(p)
+    grupos.set(chave, grupo)
+  }
 
+  // Mais obras primeiro; a cidade da empresa sem obras vai para o fim.
+  const escolhidos = [...grupos.entries()]
+    .sort(([, a], [, b]) => b.obras.length - a.obras.length || Number(b.daEmpresa) - Number(a.daEmpresa))
+    .slice(0, MAX_LOCALIDADES)
+
+  const previsoes = await Promise.all(
+    escolhidos.map(([, g]) => buscarPrevisao(g.cidade.latitude, g.cidade.longitude))
+  )
+
+  const localidades: LocalidadePrevisao[] = []
   const obras: ObraNaChuva[] = []
-  if (diasChuva.size > 0) {
-    for (const p of (projetos as { id: string; nome: string; status: string; data_inicio: string | null }[]) ?? []) {
+  escolhidos.forEach(([chave, g], i) => {
+    const previsao = previsoes[i]
+    localidades.push({
+      chave,
+      rotulo: rotuloDe(g.cidade),
+      previsao,
+      totalObras: g.obras.length,
+      daEmpresa: g.daEmpresa,
+    })
+    const diasChuva = previsao?.dias.filter((d) => d.risco === 'chuva').map((d) => d.data) ?? []
+    if (diasChuva.length === 0) return
+    for (const p of g.obras) {
       if (p.status === 'em_execucao') {
-        obras.push({ id: p.id, nome: p.nome, motivo: 'execucao' })
-      } else if (p.data_inicio && diasChuva.has(p.data_inicio.slice(0, 10))) {
-        obras.push({ id: p.id, nome: p.nome, motivo: 'inicio', dia: p.data_inicio.slice(0, 10) })
+        obras.push({ id: p.id, nome: p.nome, cidade: rotuloDe(g.cidade), motivo: 'execucao', dias: diasChuva })
+      } else if (p.data_inicio && diasChuva.includes(p.data_inicio.slice(0, 10))) {
+        obras.push({
+          id: p.id,
+          nome: p.nome,
+          cidade: rotuloDe(g.cidade),
+          motivo: 'inicio',
+          dias: [p.data_inicio.slice(0, 10)],
+        })
       }
     }
-  }
-
-  const rotuloCidade = cidade ? (cidade.uf ? `${cidade.nome}, ${cidade.uf}` : cidade.nome) : null
+  })
 
   return (
-    <PrevisaoTempoPainel cidade={rotuloCidade} previsao={previsao} hoje={hoje} obras={obras} podeTrocar={podeTrocar} className={className} />
+    <PrevisaoTempoPainel
+      localidades={localidades}
+      hoje={hoje}
+      obras={obras}
+      podeTrocar={podeTrocar}
+      temCidadeEmpresa={Boolean(base)}
+      className={className}
+    />
   )
 }

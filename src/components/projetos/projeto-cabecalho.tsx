@@ -88,10 +88,18 @@ export function ProjetoCabecalho({ projeto, clientes, atrasado, totalCalculado =
             {atrasado && status !== 'completo' ? 'Atrasada' : STATUS_PROJETO_LABEL[status]}
           </Badge>
         </div>
-        <p className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
           <span>Início {formatarData(projeto.data_inicio)}</span>
           <span aria-hidden className="size-1 shrink-0 rounded-full bg-muted-foreground/40" />
           <span>Prazo {formatarData(projeto.data_prazo)}</span>
+          {projeto.cidade && (
+            <>
+              <span aria-hidden className="size-1 shrink-0 rounded-full bg-muted-foreground/40" />
+              <span className="truncate" title={projeto.endereco ?? undefined}>
+                {projeto.uf ? `${projeto.cidade}, ${projeto.uf}` : projeto.cidade}
+              </span>
+            </>
+          )}
         </p>
       </div>
 
