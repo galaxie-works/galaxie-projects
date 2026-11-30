@@ -62,7 +62,7 @@ export function ProjetoVisaoGeral({ projeto, etapas, totalGasto, hoje }: Props) 
       : null
 
   return (
-    <Frame spacing="default" className="grid grid-cols-1 lg:grid-cols-3">
+    <Frame spacing="default" className="grid *:mt-0! grid-cols-1 lg:grid-cols-3">
       <FramePanel className="flex flex-col gap-4">
         <div className="flex flex-col gap-0.5">
           <span className="text-xs text-muted-foreground">Progresso da obra</span>

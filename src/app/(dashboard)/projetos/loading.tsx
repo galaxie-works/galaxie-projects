@@ -15,7 +15,7 @@ export default function CarregandoProjetos() {
         </div>
         <Skeleton className="h-8 w-32" />
       </div>
-      <Frame spacing="default" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+      <Frame spacing="default" className="grid *:mt-0! grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <FramePanel key={i} className="flex flex-col gap-2">
             <Skeleton className="h-3 w-20" />

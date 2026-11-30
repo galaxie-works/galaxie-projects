@@ -281,7 +281,7 @@ export function ProjetosPainel({ projetos, erro }: Props) {
     <div className="flex flex-col gap-6">
       {cabecalho}
 
-      <Frame spacing="default" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+      <Frame spacing="default" className="grid *:mt-0! grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi rotulo="Em execução" valor={String(kpis.emExecucao)} meta={`${kpis.ativos} obras ativas`} />
         <Kpi
           rotulo="Atrasadas"
