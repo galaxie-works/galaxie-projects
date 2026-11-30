@@ -36,7 +36,7 @@ export default async function ContaPage() {
             caminhoAtual={p?.foto_caminho ?? null}
             urlAtual={fotoUrl}
           />
-          <NomeUsuario userId={user.id} nomeAtual={p?.nome ?? ''} email={user.email ?? ''} />
+          <NomeUsuario userId={user.id} nomeAtual={p?.nome ?? ''} cargoAtual={p?.cargo ?? ''} email={user.email ?? ''} />
         </FramePanel>
       </Frame>
     </div>

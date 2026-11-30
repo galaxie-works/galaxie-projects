@@ -36,6 +36,7 @@ export interface Perfil {
   user_id: string
   nome: string | null
   foto_caminho: string | null
+  cargo: string | null
   updated_at: string
 }
 

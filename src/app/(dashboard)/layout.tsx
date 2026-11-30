@@ -51,7 +51,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const lista = (projetos as Projeto[]) ?? []
   const { data: perfil } = await supabase
     .from('perfis')
-    .select('nome, foto_caminho')
+    .select('nome, cargo, foto_caminho')
     .eq('user_id', user.id)
     .maybeSingle()
   const [ia, iaGalaxie, adminMaster, logoUrl, fotoUrl] = await Promise.all([
@@ -71,7 +71,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           email={user.email ?? ''}
           adminMaster={adminMaster}
           logoUrl={logoUrl}
-          usuario={{ nome: perfil?.nome ?? null, fotoUrl }}
+          usuario={{ nome: perfil?.nome ?? null, cargo: perfil?.cargo ?? null, fotoUrl }}
           permitido={
             sessao.situacao === 'ok' && sessao.acesso.papel !== 'dono'
               ? {
@@ -95,6 +95,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             clientes={clientes ?? []}
             // Com chave própria, ou pela IA da Galaxie (cota do plano).
             assistenteConfigurado={!!ia?.ativo || iaGalaxie}
+            podeConfigurarAssistente={sessao.situacao === 'ok' && sessao.acesso.pode('empresa', 'editar')}
             empresaId={empresa.id}
           />
           <div className="flex min-w-0 flex-1 flex-col">{children}</div>

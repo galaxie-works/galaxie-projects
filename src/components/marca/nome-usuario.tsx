@@ -10,9 +10,21 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 
 // Nome de quem está logado (aparece no menu do usuário).
-export function NomeUsuario({ userId, nomeAtual, email }: { userId: string; nomeAtual: string; email: string }) {
+export function NomeUsuario({
+  userId,
+  nomeAtual,
+  cargoAtual = '',
+  email,
+}: {
+  userId: string
+  nomeAtual: string
+  cargoAtual?: string
+  email: string
+}) {
   const router = useRouter()
   const [nome, setNome] = useState(nomeAtual)
+  const [cargo, setCargo] = useState(cargoAtual)
+  const mudou = nome.trim() !== nomeAtual.trim() || cargo.trim() !== cargoAtual.trim()
   const [salvando, setSalvando] = useState(false)
   const [salvo, setSalvo] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -23,7 +35,12 @@ export function NomeUsuario({ userId, nomeAtual, email }: { userId: string; nome
     setErro(null)
     const { error } = await createClient()
       .from('perfis')
-      .upsert({ user_id: userId, nome: nome.trim() || null, updated_at: new Date().toISOString() })
+      .upsert({
+        user_id: userId,
+        nome: nome.trim() || null,
+        cargo: cargo.trim() || null,
+        updated_at: new Date().toISOString(),
+      })
     setSalvando(false)
     if (error) {
       setErro(`Não foi possível salvar: ${error.message}`)
@@ -50,13 +67,26 @@ export function NomeUsuario({ userId, nomeAtual, email }: { userId: string; nome
         {erro && <FieldError>{erro}</FieldError>}
       </Field>
       <Field>
+        <FieldLabel htmlFor="conta-cargo">Cargo ou profissão</FieldLabel>
+        <Input
+          id="conta-cargo"
+          value={cargo}
+          autoComplete="organization-title"
+          placeholder="Ex.: Engenheiro civil, Mestre de obras"
+          onChange={(e) => {
+            setCargo(e.target.value)
+            setSalvo(false)
+          }}
+        />
+      </Field>
+      <Field>
         <FieldLabel htmlFor="conta-email">E-mail de acesso</FieldLabel>
         <Input id="conta-email" value={email} readOnly disabled />
       </Field>
       <div className="flex justify-end">
-        <Button type="submit" disabled={salvando || nome.trim() === nomeAtual.trim()}>
+        <Button type="submit" disabled={salvando || !mudou}>
           {salvando ? <Spinner data-icon="inline-start" /> : salvo ? <CheckIcon data-icon="inline-start" /> : null}
-          {salvo && nome.trim() === nomeAtual.trim() ? 'Salvo' : 'Salvar'}
+          {salvo && !mudou ? 'Salvo' : 'Salvar'}
         </Button>
       </div>
     </form>

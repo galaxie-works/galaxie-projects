@@ -239,9 +239,11 @@
   --sidebar-foreground: oklch(1.0000 0 0);
   --sidebar-primary: oklch(1.0000 0 0);
   --sidebar-primary-foreground: oklch(0.3189 0.0759 266.9539);
-  --sidebar-accent: oklch(1.0000 0 0);
+  /* Item ativo do menu: azul um tom acima do fundo, texto branco (antes
+     era branco sobre branco e o texto sumia). */
+  --sidebar-accent: oklch(0.4200 0.0850 266.9539);
   --sidebar-accent-foreground: oklch(1.0000 0 0);
-  --sidebar-border: oklch(1.0000 0 0);
+  --sidebar-border: oklch(1 0 0 / 15%);
   --sidebar-ring: oklch(1.0000 0 0);
 }
 [data-theme="alpha"].dark,

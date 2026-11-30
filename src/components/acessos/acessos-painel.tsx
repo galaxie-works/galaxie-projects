@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { MailIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon, UserPlusIcon, UsersIcon } from 'lucide-react'
+import { CheckIcon, KeyRoundIcon, MailIcon, MoreHorizontalIcon, PencilIcon, SparklesIcon, Trash2Icon, UserPlusIcon, UsersIcon } from 'lucide-react'
+import Link from 'next/link'
 import { toast } from 'sonner'
 import { Badge } from '@/components/reui/badge'
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame'
@@ -28,14 +29,31 @@ import {
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { iniciais } from '@/lib/formato'
-import { MODULOS, ROTULO_NIVEL, ROTULO_PAPEL } from '@/lib/acesso-regras'
+import { MODULOS, ROTULO_NIVEL, ROTULO_PAPEL, type Modulo } from '@/lib/acesso-regras'
 import { reenviarConviteAcao, removerAcessoAcao } from '@/app/(dashboard)/acessos/actions'
+import { resolverPedidoAcao } from '@/app/(dashboard)/acessos/pedidos'
 import { AcessoDialog, type MembroAcesso } from './acesso-dialog'
 
 export type LinhaAcesso = MembroAcesso & {
   nome: string | null
+  cargo?: string | null
   fotoUrl: string | null
   equipeNome: string | null
+}
+
+/** Pedido de alguém da equipe: ligar o assistente ou liberar um módulo. */
+export type PedidoAcesso = {
+  id: string
+  motivo: 'assistente' | 'modulo'
+  modulo: Modulo | null
+  criadoEm: string
+  membro: LinhaAcesso
+}
+
+function textoPedido(p: PedidoAcesso): string {
+  if (p.motivo === 'assistente') return 'Pede para ligar o assistente de IA'
+  const rotulo = MODULOS.find((m) => m.id === p.modulo)?.rotulo ?? 'um módulo'
+  return `Pede acesso a ${rotulo}`
 }
 
 const STATUS: Record<MembroAcesso['status'], { rotulo: string; variante: 'success-light' | 'warning-light' | 'destructive-light' }> = {
@@ -54,10 +72,12 @@ function resumoPermissoes(m: LinhaAcesso): string {
 
 export function AcessosPainel({
   membros,
+  pedidos = [],
   equipe,
   uso,
 }: {
   membros: LinhaAcesso[]
+  pedidos?: PedidoAcesso[]
   equipe: { id: string; nome: string }[]
   /** Logins usados e inclusos no plano (null = ilimitado). */
   uso: { escritorio: [number, number | null]; campo: [number, number | null]; plano: string }
@@ -71,6 +91,55 @@ export function AcessosPainel({
 
   return (
     <>
+      {pedidos.length > 0 && (
+        <Frame spacing="default">
+          <FrameHeader>
+            <FrameTitle>Pedidos da equipe</FrameTitle>
+            <FrameDescription>Quem pediu para você liberar algo no app.</FrameDescription>
+          </FrameHeader>
+          <FramePanel>
+            <ItemGroup className="gap-1">
+              {pedidos.map((p) => (
+                <Item key={p.id} size="sm">
+                  <ItemMedia variant="icon">{p.motivo === 'assistente' ? <SparklesIcon /> : <KeyRoundIcon />}</ItemMedia>
+                  <ItemContent className="min-w-0">
+                    <ItemTitle className="truncate">{p.membro.nome || p.membro.email}</ItemTitle>
+                    <ItemDescription className="text-xs">{textoPedido(p)}</ItemDescription>
+                  </ItemContent>
+                  <ItemActions className="flex-wrap justify-end">
+                    {p.motivo === 'assistente' ? (
+                      <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/ajustes" />}>
+                        Abrir Ajustes
+                      </Button>
+                    ) : (
+                      <Button variant="outline" size="sm" onClick={() => setEditando(p.membro)}>
+                        <PencilIcon data-icon="inline-start" />
+                        Mudar acesso
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={pendente}
+                      onClick={() =>
+                        iniciar(async () => {
+                          const r = await resolverPedidoAcao(p.id)
+                          if (r.ok) toast.success(r.mensagem)
+                          else toast.error(r.erro)
+                        })
+                      }
+                    >
+                      <CheckIcon data-icon="inline-start" />
+                      Resolvido
+                    </Button>
+                  </ItemActions>
+                </Item>
+              ))}
+            </ItemGroup>
+          </FramePanel>
+        </Frame>
+      )}
+
       <Frame spacing="default">
         <FrameHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
           <div className="flex flex-col gap-0.5">
@@ -114,6 +183,7 @@ export function AcessosPainel({
                     {m.papel !== 'dono' && <Badge variant={STATUS[m.status].variante}>{STATUS[m.status].rotulo}</Badge>}
                   </ItemTitle>
                   <ItemDescription className="text-xs">
+                    {m.cargo ? `${m.cargo} · ` : ''}
                     {m.nome ? `${m.email} · ` : ''}
                     {m.equipeNome ? `${m.equipeNome} na equipe · ` : ''}
                     {resumoPermissoes(m)}

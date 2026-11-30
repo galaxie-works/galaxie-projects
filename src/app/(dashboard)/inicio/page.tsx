@@ -6,6 +6,7 @@ import {
   CalendarCheckIcon,
   FunnelIcon,
   HourglassIcon,
+  KeyRoundIcon,
   WalletIcon,
   WrenchIcon,
   FolderClockIcon,
@@ -316,7 +317,30 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
       }
     })
 
+  // Pedidos da equipe (ligar o assistente, liberar módulo) para quem cuida dos acessos.
+  const vePedidos = sessao.situacao === 'ok' && sessao.acesso.pode('acessos')
+  const { count: pedidosAbertos } = vePedidos
+    ? await supabase
+        .from('pedidos_acesso')
+        .select('id', { count: 'exact', head: true })
+        .eq('empresa_id', empresa.id)
+        .eq('status', 'aberto')
+    : { count: 0 }
+  const alertasPedidos: Alerta[] = pedidosAbertos
+    ? [
+        {
+          id: 'pedidos-acesso',
+          href: '/acessos',
+          titulo: pedidosAbertos === 1 ? '1 pedido de acesso' : `${pedidosAbertos} pedidos de acesso`,
+          detalhe: 'Alguém da equipe pediu para liberar algo',
+          selo: 'Responder',
+          variante: 'info-light',
+        },
+      ]
+    : []
+
   const grupos: GrupoAlertas[] = [
+    { id: 'equipe', rotulo: 'Equipe', icone: KeyRoundIcon, itens: alertasPedidos },
     { id: 'dinheiro', rotulo: 'A receber', icone: WalletIcon, itens: alertasDinheiro },
     { id: 'obras', rotulo: 'Obras', icone: FolderClockIcon, itens: alertasObras },
     { id: 'clientes', rotulo: 'Pós-venda', icone: WrenchIcon, itens: alertasClientes },

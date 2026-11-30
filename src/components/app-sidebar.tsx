@@ -246,7 +246,7 @@ type Props = {
   /** URL assinada do logo da empresa (no topo do menu). */
   logoUrl?: string | null
   /** Quem está logado: nome e foto de Minha conta. */
-  usuario?: { nome: string | null; fotoUrl: string | null }
+  usuario?: { nome: string | null; cargo?: string | null; fotoUrl: string | null }
   /** Sem isto, mostra tudo (dono). */
   permitido?: MenuPermitido
 }
@@ -437,7 +437,7 @@ export function AppSidebar({
                 </Avatar>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-none">
                   <span className="truncate font-medium">{nomeExibido}</span>
-                  <span className="truncate text-xs text-muted-foreground">{email}</span>
+                  <span className="truncate text-xs text-muted-foreground">{usuario?.cargo || email}</span>
                 </span>
                 <ChevronsUpDownIcon className="ml-auto" />
               </DropdownMenuTrigger>
@@ -541,11 +541,13 @@ export function AppHeader({
   projetos,
   clientes,
   assistenteConfigurado,
+  podeConfigurarAssistente = true,
   empresaId,
 }: {
   projetos: Camada[]
   clientes: Camada[]
   assistenteConfigurado: boolean
+  podeConfigurarAssistente?: boolean
   empresaId: string
 }) {
   const pathname = usePathname()
@@ -611,7 +613,11 @@ export function AppHeader({
       </Breadcrumb>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <BuscaGlobal empresaId={empresaId} />
-        <AssistenteVoz configurado={assistenteConfigurado} empresaId={empresaId} />
+        <AssistenteVoz
+          configurado={assistenteConfigurado}
+          podeConfigurar={podeConfigurarAssistente}
+          empresaId={empresaId}
+        />
       </div>
     </header>
   )
