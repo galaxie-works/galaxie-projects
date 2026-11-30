@@ -76,6 +76,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             sessao.situacao === 'ok' && sessao.acesso.papel !== 'dono'
               ? {
                   modulos: MODULOS.filter((m) => sessao.acesso.pode(m.id)).map((m) => m.id),
+                  editar: MODULOS.filter((m) => sessao.acesso.pode(m.id, 'editar')).map((m) => m.id),
                   empresa: sessao.acesso.pode('empresa'),
                   assinatura: sessao.acesso.pode('assinatura'),
                   acessos: sessao.acesso.pode('acessos'),

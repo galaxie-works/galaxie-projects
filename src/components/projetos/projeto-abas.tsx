@@ -41,6 +41,8 @@ type Props = {
   hojeBrasil: string
   /** Aba aberta ao chegar (ex.: ?aba=orcamento vindo do funil). */
   abaInicial?: string
+  /** O que quem está logado pode fazer nesta obra. */
+  acesso?: { editarObra: boolean; verDiario: boolean; verClientes: boolean }
 }
 
 export function ProjetoAbas({
@@ -62,6 +64,7 @@ export function ProjetoAbas({
   emiteNota,
   hojeBrasil,
   abaInicial,
+  acesso = { editarObra: true, verDiario: true, verClientes: true },
 }: Props) {
   const pendentesPv = pendentesPosVenda(posVenda)
   // Etapas e compras ficam aqui para a Visão geral refletir as mudanças na hora.
@@ -83,29 +86,40 @@ export function ProjetoAbas({
   )
 
   return (
-    <Tabs defaultValue={abaInicial ?? 'visao'} className="gap-4">
+    <Tabs
+      defaultValue={
+        abaInicial && (verFinanceiro || !['orcamento', 'compras', 'financeiro'].includes(abaInicial))
+          ? abaInicial
+          : 'visao'
+      }
+      className="gap-4"
+    >
       <div className="-mx-4 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0">
         <TabsList variant="line">
           <TabsTrigger value="visao">Visão geral</TabsTrigger>
-          <TabsTrigger value="orcamento">
-            Orçamento
-            {areas.length > 0 && (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {formatarMoeda(totalOrcamento(areas))}
-              </span>
-            )}
-          </TabsTrigger>
+          {verFinanceiro && (
+            <TabsTrigger value="orcamento">
+              Orçamento
+              {areas.length > 0 && (
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {formatarMoeda(totalOrcamento(areas))}
+                </span>
+              )}
+            </TabsTrigger>
+          )}
           <TabsTrigger value="etapas">
             Etapas
             <span className="text-xs text-muted-foreground tabular-nums">
               {concluidas}/{etapas.length}
             </span>
           </TabsTrigger>
-          <TabsTrigger value="diario">Diário</TabsTrigger>
-          <TabsTrigger value="compras">
-            Compras
-            <span className="text-xs text-muted-foreground tabular-nums">{formatarMoeda(totalGasto)}</span>
-          </TabsTrigger>
+          {acesso.verDiario && <TabsTrigger value="diario">Diário</TabsTrigger>}
+          {verFinanceiro && (
+            <TabsTrigger value="compras">
+              Compras
+              <span className="text-xs text-muted-foreground tabular-nums">{formatarMoeda(totalGasto)}</span>
+            </TabsTrigger>
+          )}
           {verFinanceiro && (
             <TabsTrigger value="financeiro">
               Financeiro
@@ -118,7 +132,7 @@ export function ProjetoAbas({
               )}
             </TabsTrigger>
           )}
-          {(projeto.status === 'completo' || posVenda.length > 0) && (
+          {acesso.verClientes && cliente && (projeto.status === 'completo' || posVenda.length > 0) && (
             <TabsTrigger value="pos-venda">
               Pós-venda
               {pendentesPv > 0 && (
@@ -131,18 +145,27 @@ export function ProjetoAbas({
       </div>
 
       <TabsContent value="visao">
-        <ProjetoVisaoGeral projeto={projeto} etapas={etapas} totalGasto={totalGasto} hoje={hoje} />
-      </TabsContent>
-      <TabsContent value="orcamento">
-        <OrcamentoAba
-          dono={{ projetoId: projeto.id }}
-          empresaId={projeto.empresa_id}
-          areas={areas}
-          onAreasChange={setAreas}
-          servicosEmpresa={servicosEmpresa}
-          precos={precos}
+        <ProjetoVisaoGeral
+          projeto={projeto}
+          etapas={etapas}
+          totalGasto={totalGasto}
+          hoje={hoje}
+          podeEditar={acesso.editarObra}
+          verValores={verFinanceiro}
         />
       </TabsContent>
+      {verFinanceiro && (
+        <TabsContent value="orcamento">
+          <OrcamentoAba
+            dono={{ projetoId: projeto.id }}
+            empresaId={projeto.empresa_id}
+            areas={areas}
+            onAreasChange={setAreas}
+            servicosEmpresa={servicosEmpresa}
+            precos={precos}
+          />
+        </TabsContent>
+      )}
       <TabsContent value="etapas">
         <EtapasQuadro
           empresaId={projeto.empresa_id}
@@ -151,19 +174,24 @@ export function ProjetoAbas({
           onEtapasChange={setEtapas}
           equipe={equipe}
           hoje={hoje}
+          somenteLeitura={!acesso.editarObra}
         />
       </TabsContent>
-      <TabsContent value="diario">
-        <DiarioApp contexto={contextoDiario} obraFixa={projeto.id} />
-      </TabsContent>
-      <TabsContent value="compras">
-        <ComprasTabela
-          projetoId={projeto.id}
-          compras={compras}
-          onComprasChange={setCompras}
-          equipe={equipe}
-        />
-      </TabsContent>
+      {acesso.verDiario && (
+        <TabsContent value="diario">
+          <DiarioApp contexto={contextoDiario} obraFixa={projeto.id} />
+        </TabsContent>
+      )}
+      {verFinanceiro && (
+        <TabsContent value="compras">
+          <ComprasTabela
+            projetoId={projeto.id}
+            compras={compras}
+            onComprasChange={setCompras}
+            equipe={equipe}
+          />
+        </TabsContent>
+      )}
       {verFinanceiro && (
         <TabsContent value="financeiro">
           <FinanceiroObra
@@ -178,7 +206,7 @@ export function ProjetoAbas({
           />
         </TabsContent>
       )}
-      {cliente && (
+      {acesso.verClientes && cliente && (
         <TabsContent value="pos-venda">
           <PosVendaPainel
             itens={posVenda}
@@ -198,6 +226,7 @@ export function ProjetoAbas({
               empresaId={projeto.empresa_id}
               clienteId={projeto.cliente_id}
               projetoId={projeto.id}
+              somenteLeitura={!acesso.editarObra}
             />
           </FramePanel>
         </Frame>

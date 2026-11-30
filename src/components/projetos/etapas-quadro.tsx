@@ -62,9 +62,19 @@ type Props = {
   onEtapasChange: (etapas: Etapa[]) => void
   equipe: MembroEquipe[]
   hoje: string
+  /** Só ver: sem arrastar, criar, editar ou excluir. */
+  somenteLeitura?: boolean
 }
 
-export function EtapasQuadro({ empresaId, projetoId, etapas, onEtapasChange, equipe, hoje }: Props) {
+export function EtapasQuadro({
+  empresaId,
+  projetoId,
+  etapas,
+  onEtapasChange,
+  equipe,
+  hoje,
+  somenteLeitura = false,
+}: Props) {
   const router = useRouter()
   // Durante o arrasto o quadro vive aqui; ao soltar, vira lista e é salvo.
   const [arrasto, setArrasto] = useState<Quadro | null>(null)
@@ -168,18 +178,53 @@ export function EtapasQuadro({ empresaId, projetoId, etapas, onEtapasChange, equ
                 <ListChecksIcon />
               </EmptyMedia>
               <EmptyTitle>Nenhuma etapa ainda</EmptyTitle>
-              <EmptyDescription>Divida a obra em etapas e arraste conforme avança.</EmptyDescription>
+              <EmptyDescription>
+                {somenteLeitura
+                  ? 'As etapas da obra aparecem aqui quando forem criadas.'
+                  : 'Divida a obra em etapas e arraste conforme avança.'}
+              </EmptyDescription>
             </EmptyHeader>
-            <EmptyContent>
-              <Button type="button" onClick={() => setDialogo({ status: 'pendente' })}>
-                <PlusIcon data-icon="inline-start" />
-                Adicionar etapa
-              </Button>
-            </EmptyContent>
+            {!somenteLeitura && (
+              <EmptyContent>
+                <Button type="button" onClick={() => setDialogo({ status: 'pendente' })}>
+                  <PlusIcon data-icon="inline-start" />
+                  Adicionar etapa
+                </Button>
+              </EmptyContent>
+            )}
           </Empty>
         </FramePanel>
         {dialogos}
       </Frame>
+    )
+  }
+
+  if (somenteLeitura) {
+    return (
+      <div className="grid gap-4 md:grid-cols-3">
+        {COLUNAS.map((status) => (
+          <Frame key={status} spacing="sm" className="min-w-0">
+            <FrameHeader className="flex flex-row items-center gap-2">
+              <FrameTitle>{STATUS_ETAPA_LABEL[status]}</FrameTitle>
+              <Badge variant="outline" className="tabular-nums">
+                {quadro[status].length}
+              </Badge>
+            </FrameHeader>
+            <FramePanel className="flex min-h-24 flex-col gap-2">
+              {quadro[status].length === 0 && (
+                <Empty className="border">
+                  <EmptyHeader>
+                    <EmptyDescription>Nenhuma etapa</EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              )}
+              {quadro[status].map((etapa) => (
+                <ConteudoEtapa key={etapa.id} etapa={etapa} hoje={hoje} />
+              ))}
+            </FramePanel>
+          </Frame>
+        ))}
+      </div>
     )
   }
 
@@ -256,46 +301,10 @@ function CartaoEtapa({
   onEditar: () => void
   onExcluir: () => void
 }) {
-  const atrasada =
-    etapa.status !== 'concluida' && etapa.data_prazo !== null && etapa.data_prazo.slice(0, 10) < hoje
-  const fotos = etapa.arquivos?.[0]?.count ?? 0
-  const progresso = etapa.status === 'concluida' ? 100 : (etapa.progresso ?? null)
-
   return (
     <KanbanItem value={etapa.id}>
       <KanbanItemHandle>
-        <Item variant="outline" size="sm" className="bg-background">
-          <ItemContent className="min-w-0">
-            <ItemTitle className="line-clamp-2">{etapa.nome}</ItemTitle>
-            <ItemDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              <span className="flex items-center gap-1">
-                <UserIcon aria-hidden className="size-3" />
-                {etapa.equipe?.nome ?? 'Sem responsável'}
-              </span>
-              {etapa.data_prazo && (
-                <span className="flex items-center gap-1 tabular-nums">
-                  <CalendarIcon aria-hidden className="size-3" />
-                  {formatarData(etapa.data_prazo)}
-                </span>
-              )}
-              {fotos > 0 && (
-                <span className="flex items-center gap-1 tabular-nums">
-                  <CameraIcon aria-hidden className="size-3" />
-                  {fotos}
-                </span>
-              )}
-              {atrasada && <Badge variant="destructive-light">Atrasada</Badge>}
-            </ItemDescription>
-            {etapa.detalhes && (
-              <ItemDescription className="line-clamp-2 text-xs">{etapa.detalhes}</ItemDescription>
-            )}
-            {progresso !== null && etapa.status === 'em_andamento' && (
-              <div className="flex items-center gap-2 pt-1">
-                <Progress value={progresso} className="flex-1" aria-label={`Progresso ${progresso}%`} />
-                <span className="text-xs tabular-nums text-muted-foreground">{progresso}%</span>
-              </div>
-            )}
-          </ItemContent>
+        <ConteudoEtapa etapa={etapa} hoje={hoje}>
           <ItemActions>
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -324,8 +333,52 @@ function CartaoEtapa({
               </DropdownMenuContent>
             </DropdownMenu>
           </ItemActions>
-        </Item>
+        </ConteudoEtapa>
       </KanbanItemHandle>
     </KanbanItem>
+  )
+}
+
+function ConteudoEtapa({ etapa, hoje, children }: { etapa: Etapa; hoje: string; children?: React.ReactNode }) {
+  const atrasada =
+    etapa.status !== 'concluida' && etapa.data_prazo !== null && etapa.data_prazo.slice(0, 10) < hoje
+  const fotos = etapa.arquivos?.[0]?.count ?? 0
+  const progresso = etapa.status === 'concluida' ? 100 : (etapa.progresso ?? null)
+
+  return (
+    <Item variant="outline" size="sm" className="bg-background">
+      <ItemContent className="min-w-0">
+        <ItemTitle className="line-clamp-2">{etapa.nome}</ItemTitle>
+        <ItemDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <span className="flex items-center gap-1">
+            <UserIcon aria-hidden className="size-3" />
+            {etapa.equipe?.nome ?? 'Sem responsável'}
+          </span>
+          {etapa.data_prazo && (
+            <span className="flex items-center gap-1 tabular-nums">
+              <CalendarIcon aria-hidden className="size-3" />
+              {formatarData(etapa.data_prazo)}
+            </span>
+          )}
+          {fotos > 0 && (
+            <span className="flex items-center gap-1 tabular-nums">
+              <CameraIcon aria-hidden className="size-3" />
+              {fotos}
+            </span>
+          )}
+          {atrasada && <Badge variant="destructive-light">Atrasada</Badge>}
+        </ItemDescription>
+        {etapa.detalhes && (
+          <ItemDescription className="line-clamp-2 text-xs">{etapa.detalhes}</ItemDescription>
+        )}
+        {progresso !== null && etapa.status === 'em_andamento' && (
+          <div className="flex items-center gap-2 pt-1">
+            <Progress value={progresso} className="flex-1" aria-label={`Progresso ${progresso}%`} />
+            <span className="text-xs tabular-nums text-muted-foreground">{progresso}%</span>
+          </div>
+        )}
+      </ItemContent>
+      {children}
+    </Item>
   )
 }

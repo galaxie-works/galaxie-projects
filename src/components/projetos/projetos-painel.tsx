@@ -42,6 +42,8 @@ export type LinhaProjeto = Projeto & { gasto: number; atrasado: boolean }
 type Props = {
   projetos: LinhaProjeto[]
   erro?: string | null
+  /** Sem editar obras: sem botão de novo projeto. */
+  podeCriar?: boolean
 }
 
 const COLUNA_NUMERICA = {
@@ -49,7 +51,7 @@ const COLUNA_NUMERICA = {
   cellClassName: 'text-end tabular-nums',
 }
 
-export function ProjetosPainel({ projetos, erro }: Props) {
+export function ProjetosPainel({ projetos, erro, podeCriar = true }: Props) {
   const router = useRouter()
   const [query, setQuery] = useState<FilterQuery>(() => createFilterQuery())
   const [sorting, setSorting] = useState<SortingState>([])
@@ -225,10 +227,12 @@ export function ProjetosPainel({ projetos, erro }: Props) {
       <div className="flex flex-col gap-0.5">
         <h1 className="text-xl font-semibold tracking-tight">Projetos</h1>
       </div>
-      <Button nativeButton={false} render={<Link href="/projetos/novo" />}>
-        <PlusIcon data-icon="inline-start" />
-        Novo projeto
-      </Button>
+      {podeCriar && (
+        <Button nativeButton={false} render={<Link href="/projetos/novo" />}>
+          <PlusIcon data-icon="inline-start" />
+          Novo projeto
+        </Button>
+      )}
     </div>
   )
 
@@ -264,12 +268,14 @@ export function ProjetosPainel({ projetos, erro }: Props) {
                 <EmptyTitle>Nenhuma obra ainda</EmptyTitle>
                 <EmptyDescription>Cadastre a primeira e acompanhe etapas e gastos.</EmptyDescription>
               </EmptyHeader>
-              <EmptyContent>
-                <Button nativeButton={false} render={<Link href="/projetos/novo" />}>
-                  <PlusIcon data-icon="inline-start" />
-                  Criar primeiro projeto
-                </Button>
-              </EmptyContent>
+              {podeCriar && (
+                <EmptyContent>
+                  <Button nativeButton={false} render={<Link href="/projetos/novo" />}>
+                    <PlusIcon data-icon="inline-start" />
+                    Criar primeiro projeto
+                  </Button>
+                </EmptyContent>
+              )}
             </Empty>
           </FramePanel>
         </Frame>

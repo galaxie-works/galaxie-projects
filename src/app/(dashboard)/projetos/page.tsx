@@ -11,7 +11,7 @@ export default async function ProjetosPage() {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  await exigirAcesso('obras')
+  const { acesso } = await exigirAcesso('obras')
 
   const { data: empresa } = await supabase
     .from('empresas')
@@ -51,7 +51,7 @@ export default async function ProjetosPage() {
 
   return (
     <div className="flex flex-col p-4 md:p-6">
-      <ProjetosPainel projetos={linhas} erro={error?.message ?? null} />
+      <ProjetosPainel projetos={linhas} erro={error?.message ?? null} podeCriar={acesso.pode('obras', 'editar')} />
     </div>
   )
 }

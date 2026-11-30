@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { formatarData, formatarMoeda } from '@/lib/formato'
+import { cn } from '@/lib/utils'
 import type { Etapa, Projeto } from '@/types'
 import { Badge } from '@/components/reui/badge'
 import { Frame, FramePanel } from '@/components/reui/frame'
@@ -18,6 +19,10 @@ type Props = {
   totalGasto: number
   /** 'YYYY-MM-DD' calculado no servidor, para não divergir na hidratação. */
   hoje: string
+  /** Sem editar obras: o progresso só aparece. */
+  podeEditar?: boolean
+  /** Sem Financeiro: esconde gasto e orçamento. */
+  verValores?: boolean
 }
 
 function diasEntre(de: string, ate: string): number {
@@ -26,7 +31,7 @@ function diasEntre(de: string, ate: string): number {
   return Math.round((b.getTime() - a.getTime()) / 86_400_000)
 }
 
-export function ProjetoVisaoGeral({ projeto, etapas, totalGasto, hoje }: Props) {
+export function ProjetoVisaoGeral({ projeto, etapas, totalGasto, hoje, podeEditar = true, verValores = true }: Props) {
   const router = useRouter()
   const [percentual, setPercentual] = useState(projeto.percentual_conclusao)
 
@@ -62,49 +67,55 @@ export function ProjetoVisaoGeral({ projeto, etapas, totalGasto, hoje }: Props) 
       : null
 
   return (
-    <Frame spacing="default" className="grid *:mt-0! grid-cols-1 lg:grid-cols-3">
+    <Frame spacing="default" className={cn('grid *:mt-0! grid-cols-1', verValores ? 'lg:grid-cols-3' : 'lg:grid-cols-2')}>
       <FramePanel className="flex flex-col gap-4">
         <div className="flex flex-col gap-0.5">
           <span className="text-xs text-muted-foreground">Progresso da obra</span>
           <span className="text-2xl font-semibold tracking-tight tabular-nums">{percentual}%</span>
         </div>
-        <Slider
-          value={[percentual]}
-          min={0}
-          max={100}
-          step={5}
-          aria-label="Percentual de conclusão"
-          onValueChange={(v) => setPercentual(Array.isArray(v) ? v[0] : v)}
-          onValueCommitted={(v) => confirmarPercentual(Array.isArray(v) ? v[0] : v)}
-        />
+        {podeEditar ? (
+          <Slider
+            value={[percentual]}
+            min={0}
+            max={100}
+            step={5}
+            aria-label="Percentual de conclusão"
+            onValueChange={(v) => setPercentual(Array.isArray(v) ? v[0] : v)}
+            onValueCommitted={(v) => confirmarPercentual(Array.isArray(v) ? v[0] : v)}
+          />
+        ) : (
+          <Progress value={percentual} aria-label="Percentual de conclusão" />
+        )}
         <Separator />
         <Linha rotulo="Etapas concluídas" valor={`${concluidas} de ${etapas.length}`} />
         <Linha rotulo="Em andamento" valor={String(emAndamento)} />
       </FramePanel>
 
-      <FramePanel className="flex flex-col gap-4">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-xs text-muted-foreground">Gasto até agora</span>
-          <span className="text-2xl font-semibold tracking-tight tabular-nums">
-            {formatarMoeda(totalGasto)}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <Progress
-            value={Math.min(100, consumo)}
-            className="flex-1"
-            aria-label="Gasto em relação ao orçamento"
+      {verValores && (
+        <FramePanel className="flex flex-col gap-4">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs text-muted-foreground">Gasto até agora</span>
+            <span className="text-2xl font-semibold tracking-tight tabular-nums">
+              {formatarMoeda(totalGasto)}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Progress
+              value={Math.min(100, consumo)}
+              className="flex-1"
+              aria-label="Gasto em relação ao orçamento"
+            />
+            <span className="text-xs text-muted-foreground tabular-nums">{Math.round(consumo)}%</span>
+          </div>
+          <Separator />
+          <Linha rotulo="Orçamento" valor={formatarMoeda(orcamento)} />
+          <Linha
+            rotulo={saldo >= 0 ? 'Saldo disponível' : 'Acima do orçamento'}
+            valor={formatarMoeda(Math.abs(saldo))}
+            alerta={saldo < 0}
           />
-          <span className="text-xs text-muted-foreground tabular-nums">{Math.round(consumo)}%</span>
-        </div>
-        <Separator />
-        <Linha rotulo="Orçamento" valor={formatarMoeda(orcamento)} />
-        <Linha
-          rotulo={saldo >= 0 ? 'Saldo disponível' : 'Acima do orçamento'}
-          valor={formatarMoeda(Math.abs(saldo))}
-          alerta={saldo < 0}
-        />
-      </FramePanel>
+        </FramePanel>
+      )}
 
       <FramePanel className="flex flex-col gap-4">
         <div className="flex flex-col gap-0.5">
