@@ -99,7 +99,7 @@ export default async function FunilPage() {
   return (
     <div className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
       {cabecalho}
-      <Frame spacing="default" className="grid grid-cols-2 lg:grid-cols-4">
+      <Frame spacing="default" className="grid *:mt-0! grid-cols-2 lg:grid-cols-4">
         <Numero
           rotulo="Em aberto"
           valor={formatarMoeda(emAberto)}

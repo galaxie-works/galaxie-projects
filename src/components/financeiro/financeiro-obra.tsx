@@ -83,7 +83,7 @@ export function FinanceiroObra({
 
   return (
     <div className="flex flex-col gap-4">
-      <Frame spacing="default" className="grid grid-cols-2 lg:grid-cols-4">
+      <Frame spacing="default" className="grid *:mt-0! grid-cols-2 lg:grid-cols-4">
         <Numero
           rotulo="Recebido"
           valor={formatarMoeda(resumo.recebido)}

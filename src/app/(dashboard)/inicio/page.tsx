@@ -343,7 +343,7 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
         </div>
       </header>
 
-      <Frame spacing="default" className="grid grid-cols-2 lg:grid-cols-4">
+      <Frame spacing="default" className="grid *:mt-0! grid-cols-2 lg:grid-cols-4">
         <Numero
           rotulo="Tarefas atrasadas"
           valor={atrasadas.length}
